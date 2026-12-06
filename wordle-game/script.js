@@ -47,7 +47,6 @@ let words = [
     "Daisy",
     "Dance",
     "Death",
-    "Death",
     "Dough",
     "Drama",
     "Dream",
@@ -72,7 +71,6 @@ let words = [
     "Irate",
     "Judge",
     "Knife",
-    "Later",
     "Later",
     "Laugh",
     "Layer",
@@ -181,7 +179,7 @@ const isTouchDevice = () => {
 };
 
 // game start function
-const startGame = async() => {
+const startGame = () => {
     // hide widnow screen 
     winScreen.classList.add("hide");
     // clear the game container
@@ -189,6 +187,9 @@ const startGame = async() => {
     inputCount = 0;
     tryCount = 0;
     finalWord = "";
+    if (isTouchDevice()){
+        submitBtn.classList.remove("hide")
+    }
 
     // create the game grid
     for (let i=0; i<6; i++){
@@ -201,14 +202,14 @@ const startGame = async() => {
             inputGroup.innerHTML += `<input type="text" class="input-box" onkeyup="checker(event)" maxlength="1" disabled>`;
         }
         // add it to game container window
-        await container.appendChild(inputGroup);
+        container.appendChild(inputGroup);
     }
     // select all rows
     inputRow = document.querySelectorAll(".input-group");
     // select input box elements
     inputBox = document.querySelectorAll(".input-box");
     // enable first input of first row
-    updateDivConfig(inputRow[0].firstChild, false);
+    updateDivConfig(inputRow[0].firstElementChild, false);
     randWord = getRandomWord();
     console.log(randWord);
 };    
@@ -227,7 +228,7 @@ const getRandomWord = () =>
 };
 
 // checker to handle input and backspace
-const checker = async(e) => {
+const checker = (e) => {
     let currentInputs = inputRow[tryCount].querySelectorAll(".input-box");
 
     // empty input and backspace pressed
@@ -261,6 +262,7 @@ const checker = async(e) => {
 
     // value typed into box and then disable the box
     let value = e.target.value.toUpperCase();
+    e.target.value = value
     
     // check if 1 character
     if (value.length == 1){
@@ -279,12 +281,8 @@ const checker = async(e) => {
 
 // game comparison logic
 const validateWord = async() => {
-    if (isTouchDevice()){
-        submitBtn.classList.add("hide");
-    }
     // get the row currently in play
     let currentInputs = inputRow[tryCount].querySelectorAll(".input-box");
-
     // final word from current input box to prevent mismatche
     finalWord = "";
     currentInputs.forEach(box => finalWord += box.value.toUpperCase());
@@ -299,15 +297,17 @@ const validateWord = async() => {
 
     let failed = false;
     // word exists check
-    await fetch(
-        `https://api.dictionaryapi.dev/api/v2/entries/en/${finalWord.toLowerCase()}`
-    ).then ((response) => {
-        if (response.status == "404"){
-            console.clear();
-            alert("Sory, the word does not exist.");
+    try{
+        const response = await fetch(
+            `https://api.dictionaryapi.dev/api/v2/entries/en/${finalWord.toLowerCase()}`
+        );
+        if (!response.ok) {
+            alert("Sorry, the word does not exist.");
             failed = true;
         }
-    });
+    } catch (error){
+        alert("Unable to validate the word.");
+    }
     // terminate if not exist
     if (failed) {
         // restore submit button visibility on touch devices if validation fails
@@ -319,22 +319,27 @@ const validateWord = async() => {
     // track words in correct position
     let successCount = 0;
     // prevent duplication
-    let successLetters = "";
+    let letterCount = {};
     // loop through random word
     for (let i in randWord){
         if (finalWord[i] == randWord[i]){
             // change color if correct
             currentInputs[i].classList.add("correct");
-            successCount += 1;
-            // remember the place of correct word
-            successLetters += randWord[i];
+            successCount++;
         // letter not in correct position
         // but can exist somewhere within the random word 
-        }else if (randWord.includes(finalWord[i]) && !successLetters.includes(finalWord[i])){
+        }else {
             // activate the exists class
+            letterCount[randWord[i]] = (letterCount[randWord[i]] || 0) + 1;
+        }
+    }
+    for (let i in randWord){
+        if (finalWord[i] == randWord[i]){
+            continue;
+        }else if (letterCount[finalWord[i]] > 0){
             currentInputs[i].classList.add("exists");
-        // not in corerct position or in the word altogether
-        }else{
+            letterCount[finalWord[i]]--;
+        }else {
             currentInputs[i].classList.add("incorrect");
         }
     }
@@ -361,7 +366,7 @@ const validateWord = async() => {
             return false;
         }
         // enable first box of next row
-        updateDivConfig(inputRow[tryCount].firstChild, false);
+        updateDivConfig(inputRow[tryCount].firstElementChild, false);
     }
     inputCount = 0;
 };
